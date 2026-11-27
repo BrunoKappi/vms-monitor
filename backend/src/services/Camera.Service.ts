@@ -269,17 +269,42 @@ export class CameraService {
         console.warn(`Could not get device info for ${ip}, proceeding with generic metadata.`, e);
       }
 
-      // Fetch Media profiles and get Stream URI
+      // Fetch Media profiles and get Stream URI for the highest resolution profile (Main Stream)
       let rtspUrl = '';
       try {
         const profiles = await device.media.getProfiles();
         if (profiles && profiles.length > 0) {
-          const profileToken = profiles[0].token || (profiles[0] as any).$.token;
+          // Identify best profile (highest resolution or MainStream) to guarantee HD quality
+          let bestProfile = profiles[0];
+          let maxPixels = 0;
+
+          for (const p of profiles) {
+            const res = p.videoEncoderConfiguration?.resolution;
+            const w = Number(res?.width || res?.$?.width || 0);
+            const h = Number(res?.height || res?.$?.height || 0);
+            const pixels = w * h;
+
+            const name = String(p.name || p.Name || '').toLowerCase();
+            const token = String(p.token || p.$?.token || '').toLowerCase();
+            const isMain = name.includes('main') || name.includes('hd') || token.includes('main') || token.includes('profile1');
+
+            if (pixels > maxPixels || (pixels === maxPixels && isMain)) {
+              maxPixels = pixels;
+              bestProfile = p;
+            }
+          }
+
+          const profileToken = bestProfile.token || (bestProfile as any).$.token;
           const streamUriResponse = await device.media.getStreamUri({
             protocol: 'RTSP',
             profileToken: profileToken
           });
           rtspUrl = streamUriResponse.uri;
+
+          // Inject credentials into ONVIF RTSP URI if missing
+          if (rtspUrl && user && pass && !rtspUrl.includes('@')) {
+            rtspUrl = rtspUrl.replace('rtsp://', `rtsp://${encodeURIComponent(user)}:${encodeURIComponent(pass)}@`);
+          }
         }
       } catch (e) {
         console.error(`Could not retrieve media profile or RTSP stream URI for ${ip}:`, e);
@@ -530,8 +555,15 @@ export class CameraService {
     }
   }
 
-  // Delete camera manually
+  // Explicitly disconnects and terminates active streaming process for a camera
+  public async disconnectCamera(id: string): Promise<boolean> {
+    const stopped = StreamService.instance?.closeSession(id, 'User manually disconnected stream.');
+    return !!stopped;
+  }
+
+  // Delete camera manually and terminate any running stream process
   public async deleteCamera(id: string): Promise<boolean> {
+    StreamService.instance?.closeSession(id, 'Camera deleted.');
     return this.repository.delete(id);
   }
 

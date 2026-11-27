@@ -167,6 +167,29 @@ export class CameraController {
     }
   };
 
+  // Disconnect stream and stop active FFmpeg transcoding process for a camera
+  public disconnectCamera = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { id } = req.params;
+
+      if (!id) {
+        res.status(400).json({
+          success: false,
+          message: 'Validation failed. Camera ID parameter is required.'
+        });
+        return;
+      }
+
+      const stopped = await this.cameraService.disconnectCamera(id);
+      res.status(200).json({
+        success: true,
+        message: stopped ? 'Stream stopped and processing terminated.' : 'Stream was not actively running.'
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
   // Manually remove a camera
   public deleteCamera = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {

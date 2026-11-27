@@ -12,6 +12,12 @@ export interface AppConfig {
   cameraDefaultPass: string;
   cameraDefaultIps: string[];
   dbFilePath: string;
+  streamResolution: string;
+  streamFps: string;
+  streamBitrate: string;
+  streamQuality: string;
+  ecoResolution: string;
+  ecoBitrate: string;
 }
 
 export const CONFIG: AppConfig = {
@@ -24,5 +30,11 @@ export const CONFIG: AppConfig = {
     .split(',')
     .map(ip => ip.trim())
     .filter(Boolean),
-  dbFilePath: path.join(__dirname, '../../data/cameras.json')
+  dbFilePath: path.join(__dirname, '../../data/cameras.json'),
+  streamResolution: process.env.STREAM_RESOLUTION || '1280x720',
+  streamFps: process.env.STREAM_FPS || '25',
+  streamBitrate: process.env.STREAM_BITRATE || '3000k',
+  streamQuality: process.env.STREAM_QUALITY || '3',
+  ecoResolution: process.env.ECO_RESOLUTION || '854x480',
+  ecoBitrate: process.env.ECO_BITRATE || '900k'
 };

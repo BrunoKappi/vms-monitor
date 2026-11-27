@@ -111,25 +111,31 @@ export class StreamService {
     console.log(`Spawning FFmpeg for camera ${session.cameraId} (EcoMode: ${session.isEcoMode})...`);
     console.log(`Source RTSP URL: ${session.rtspUrl}`);
 
-    const fps = session.isEcoMode ? '10' : '20';
-    const resolution = session.isEcoMode ? '480x272' : '854x480';
+    const isEco = session.isEcoMode;
+    const fps = isEco ? '15' : CONFIG.streamFps;
+    const resolution = isEco ? CONFIG.ecoResolution : CONFIG.streamResolution;
+    const bitrate = isEco ? CONFIG.ecoBitrate : CONFIG.streamBitrate;
+    const quality = isEco ? '4' : CONFIG.streamQuality;
 
-    // Transcode RTSP into MPEG-1 Video inside an MPEG-TS container, piped to stdout
+    // Transcode RTSP into MPEG-1 Video inside an MPEG-TS container, piped to stdout in HD quality
     const ffmpegArgs = [
       '-loglevel', 'quiet',               // Suppress logging to keep stdin/stdout clean
+      '-rtsp_transport', 'tcp',           // Force TCP transport to eliminate packet drop and blur
+      '-fflags', 'nobuffer',              // Minimize buffering latency
+      '-flags', 'low_delay',              // Low latency mode
+      '-strict', 'experimental',
       '-i', session.rtspUrl,              // Input RTSP URL
       '-f', 'mpegts',                     // Output container format
       '-codec:v', 'mpeg1video',           // Encode to MPEG-1 (highly supported by JSMpeg client)
       '-bf', '0',                         // Disable B-frames for real-time low latency
-      '-r', fps,                          // Down-sample frame rate (10 fps in Eco Mode)
-      '-s', resolution,                   // Resize (480x272 in Eco Mode)
+      '-r', fps,                          // Frame rate
+      '-s', resolution,                   // Crisp HD resolution (1280x720 default)
+      '-b:v', bitrate,                    // High bitrate (3000k default) to eliminate compression blur
+      '-maxrate', isEco ? '1200k' : '4000k',
+      '-bufsize', isEco ? '600k' : '2000k',
+      '-q:v', quality,                    // High-quality quantization scale
+      '-an', '-'                          // Disable audio channel and pipe to stdout
     ];
-
-    if (session.isEcoMode) {
-      ffmpegArgs.push('-b:v', '250k');    // Limit bitrate to conserve network and CPU framing overhead
-    }
-
-    ffmpegArgs.push('-an', '-');          // Disable audio channel and pipe to stdout
 
     try {
       const process = spawn('ffmpeg', ffmpegArgs);
@@ -167,6 +173,20 @@ export class StreamService {
     }
   }
 
+  // Forcefully terminates an FFmpeg child process tree across Windows and Linux
+  private killProcess(proc: ChildProcess | null): void {
+    if (!proc) return;
+    const pid = proc.pid;
+    try {
+      if (process.platform === 'win32' && pid) {
+        spawn('taskkill', ['/pid', String(pid), '/T', '/F']);
+      }
+      proc.kill('SIGKILL');
+    } catch (err) {
+      console.warn('Error killing process:', err);
+    }
+  }
+
   // Resource Teardown logic: kills FFmpeg when no client is watching
   private checkAndTeardown(cameraId: string): void {
     const session = this.sessions.get(cameraId);
@@ -175,35 +195,50 @@ export class StreamService {
     if (session.clients.size === 0) {
       console.log(`Zero active clients watching camera ${cameraId}. Tearing down stream resources...`);
       if (session.ffmpegProcess) {
-        // Kill FFmpeg process gracefully or forcefully
-        session.ffmpegProcess.kill('SIGKILL');
+        this.killProcess(session.ffmpegProcess);
         session.ffmpegProcess = null;
       }
       this.sessions.delete(cameraId);
     }
   }
 
-  // Gracefully closes a specific stream session (e.g. when camera credentials or IP are updated)
-  public closeSession(cameraId: string): void {
+  // Gracefully closes a specific stream session and completely halts FFmpeg processing
+  public closeSession(cameraId: string, reason = 'Camera stream closed.'): boolean {
     const session = this.sessions.get(cameraId);
     if (session) {
+      console.log(`Stopping stream session for camera ${cameraId}: ${reason}`);
       if (session.ffmpegProcess) {
-        session.ffmpegProcess.kill('SIGKILL');
+        this.killProcess(session.ffmpegProcess);
         session.ffmpegProcess = null;
       }
-      session.clients.forEach((ws) => ws.close(1000, 'Camera stream configuration updated.'));
+      session.clients.forEach((ws) => {
+        try {
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.close(1000, reason);
+          }
+        } catch (e) {
+          // Ignore
+        }
+      });
+      session.clients.clear();
       this.sessions.delete(cameraId);
+      return true;
     }
+    return false;
   }
 
   // Gracefully shuts down all active streams (useful on server shutdown)
   public shutdown(): void {
     console.log('Shutting down all streaming sessions...');
-    this.sessions.forEach((session, cameraId) => {
+    this.sessions.forEach((session) => {
       if (session.ffmpegProcess) {
-        session.ffmpegProcess.kill('SIGINT');
+        this.killProcess(session.ffmpegProcess);
       }
-      session.clients.forEach((ws) => ws.close(1001, 'Server shutting down.'));
+      session.clients.forEach((ws) => {
+        try {
+          ws.close(1001, 'Server shutting down.');
+        } catch (e) {}
+      });
     });
     this.sessions.clear();
     this.wss?.close();

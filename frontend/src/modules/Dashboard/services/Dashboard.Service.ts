@@ -75,6 +75,10 @@ export class DashboardService {
     return response.data;
   }
 
+  public static async disconnectCamera(id: string): Promise<void> {
+    await api.post(`/cameras/${id}/disconnect`);
+  }
+
   public static async deleteCamera(id: string): Promise<void> {
     await api.delete(`/cameras/${id}`);
   }

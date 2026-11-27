@@ -198,15 +198,13 @@ export const Table: React.FC<TableProps> = ({
                           )}
 
                           {/* Delete Button */}
-                          {camera.isCustom && (
-                            <button
-                              onClick={() => onDeleteCamera(camera.id)}
-                              className="p-1.5 bg-red-500/10 hover:bg-red-500/20 text-red-400/80 hover:text-red-400 border border-red-500/10 hover:border-red-500/25 rounded-lg transition-all"
-                              title={t('dashboard.camera.actions.delete')}
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          )}
+                          <button
+                            onClick={() => onDeleteCamera(camera.id)}
+                            className="p-1.5 bg-red-500/10 hover:bg-red-500/20 text-red-400/80 hover:text-red-400 border border-red-500/10 hover:border-red-500/25 rounded-lg transition-all"
+                            title={t('dashboard.camera.actions.delete')}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
                         </div>
                       </td>
                     </tr>

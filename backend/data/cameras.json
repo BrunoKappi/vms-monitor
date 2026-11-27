@@ -10,6 +10,19 @@
     "rtspUrl": "rtsp://admin:Snulp1234@192.168.1.27:554/onvif1",
     "manufacturer": "Generic",
     "model": "RTSP IPC Camera",
+    "isCustom": true
+  },
+  {
+    "id": "192_168_1_26",
+    "ip": "192.168.1.26",
+    "port": 5000,
+    "name": "Câmera IPC (192.168.1.26)",
+    "user": "admin",
+    "pass": "Snulp1234",
+    "status": "online",
+    "rtspUrl": "rtsp://admin:Snulp1234@192.168.1.26:554/onvif1",
+    "manufacturer": "Generic",
+    "model": "RTSP IPC Camera",
     "isCustom": false
   },
   {
@@ -21,32 +34,6 @@
     "pass": "Snulp1234",
     "status": "online",
     "rtspUrl": "rtsp://admin:Snulp1234@192.168.1.3:554/onvif1",
-    "manufacturer": "Generic",
-    "model": "RTSP IPC Camera",
-    "isCustom": false
-  },
-  {
-    "id": "192_168_1_30",
-    "ip": "192.168.1.30",
-    "port": 5000,
-    "name": "Câmera IPC (192.168.1.30)",
-    "user": "admin",
-    "pass": "Snulp1234",
-    "status": "online",
-    "rtspUrl": "rtsp://admin:Snulp1234@192.168.1.30:554/onvif1",
-    "manufacturer": "Generic",
-    "model": "RTSP IPC Camera",
-    "isCustom": false
-  },
-  {
-    "id": "192_168_1_12",
-    "ip": "192.168.1.12",
-    "port": 5000,
-    "name": "Câmera IPC (192.168.1.12)",
-    "user": "admin",
-    "pass": "Snulp1234",
-    "status": "online",
-    "rtspUrl": "rtsp://admin:Snulp1234@192.168.1.12:554/onvif1",
     "manufacturer": "Generic",
     "model": "RTSP IPC Camera",
     "isCustom": false
@@ -65,6 +52,19 @@
     "isCustom": false
   },
   {
+    "id": "192_168_1_30",
+    "ip": "192.168.1.30",
+    "port": 5000,
+    "name": "Câmera IPC (192.168.1.30)",
+    "user": "admin",
+    "pass": "Snulp1234",
+    "status": "online",
+    "rtspUrl": "rtsp://admin:Snulp1234@192.168.1.30:554/onvif1",
+    "manufacturer": "Generic",
+    "model": "RTSP IPC Camera",
+    "isCustom": false
+  },
+  {
     "id": "192_168_1_29",
     "ip": "192.168.1.29",
     "port": 5000,
@@ -78,14 +78,14 @@
     "isCustom": false
   },
   {
-    "id": "192_168_1_26",
-    "ip": "192.168.1.26",
+    "id": "192_168_1_12",
+    "ip": "192.168.1.12",
     "port": 5000,
-    "name": "Câmera IPC (192.168.1.26)",
+    "name": "Câmera IPC (192.168.1.12)",
     "user": "admin",
     "pass": "Snulp1234",
     "status": "online",
-    "rtspUrl": "rtsp://admin:Snulp1234@192.168.1.26:554/onvif1",
+    "rtspUrl": "rtsp://admin:Snulp1234@192.168.1.12:554/onvif1",
     "manufacturer": "Generic",
     "model": "RTSP IPC Camera",
     "isCustom": false

@@ -82,6 +82,18 @@ export const addCamera = createAsyncThunk(
   }
 );
 
+export const disconnectCamera = createAsyncThunk(
+  'dashboard/disconnectCamera',
+  async (id: string, { rejectWithValue }) => {
+    try {
+      await DashboardService.disconnectCamera(id);
+      return id;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.message || 'Failed to disconnect camera.');
+    }
+  }
+);
+
 export const deleteCamera = createAsyncThunk(
   'dashboard/deleteCamera',
   async (id: string, { rejectWithValue }) => {
@@ -226,6 +238,10 @@ const dashboardSlice = createSlice({
       })
       .addCase(deleteCamera.rejected, (state, action) => {
         state.error = action.payload as string;
+      })
+      // Disconnect camera
+      .addCase(disconnectCamera.fulfilled, (state, action: PayloadAction<string>) => {
+        state.activeStreams = state.activeStreams.filter(id => id !== action.payload);
       })
       // Reorder cameras
       .addCase(reorderCameras.fulfilled, (state, action: PayloadAction<CameraUI[]>) => {

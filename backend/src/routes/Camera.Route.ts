@@ -13,6 +13,8 @@ router.post('/', cameraController.addCamera);
 router.put('/reorder', cameraController.reorderCameras);
 router.put('/:id', cameraController.updateCamera);
 router.post('/:id/reconnect', cameraController.reconnectCamera);
+router.post('/:id/disconnect', cameraController.disconnectCamera);
+router.post('/:id/stop', cameraController.disconnectCamera);
 router.delete('/:id', cameraController.deleteCamera);
 router.post('/:id/ptz', cameraController.controlPtz);
 
