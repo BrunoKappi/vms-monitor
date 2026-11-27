@@ -19,7 +19,7 @@ export const CONFIG: AppConfig = {
   wsStreamPort: parseInt(process.env.WS_STREAM_PORT || '42300', 10),
   frontendPort: parseInt(process.env.FRONTEND_PORT || '42100', 10),
   cameraDefaultUser: process.env.CAMERA_DEFAULT_USER || 'admin',
-  cameraDefaultPass: process.env.CAMERA_DEFAULT_PASS || 'Snulp1234',
+  cameraDefaultPass: process.env.CAMERA_DEFAULT_PASS || '',
   cameraDefaultIps: (process.env.CAMERA_DEFAULT_IPS || '')
     .split(',')
     .map(ip => ip.trim())

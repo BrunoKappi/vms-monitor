@@ -21,6 +21,19 @@ export class CameraController {
     }
   };
 
+  // Get default configuration credentials from environment variables
+  public getConfig = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const config = this.cameraService.getConfig();
+      res.status(200).json({
+        success: true,
+        data: config
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
   // Run dynamic discovery and IP probes
   public discover = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
@@ -41,10 +54,10 @@ export class CameraController {
       const { ip, port, user, pass, name } = req.body;
 
       // Basic request payload validation
-      if (!ip || !user || !pass || !name) {
+      if (!ip || !name) {
         res.status(400).json({
           success: false,
-          message: 'Validation failed. Fields "ip", "user", "pass", and "name" are all required.'
+          message: 'Validation failed. Fields "ip" and "name" are required.'
         });
         return;
       }
@@ -58,12 +71,97 @@ export class CameraController {
         return;
       }
 
-      const newCamera = await this.cameraService.addCamera(ip, parsedPort, user, pass, name);
+      const newCamera = await this.cameraService.addCamera(ip, parsedPort, user || '', pass ?? '', name);
       res.status(201).json({
         success: true,
         message: 'Camera registered successfully.',
         data: newCamera
       });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  // Update existing camera parameters
+  public updateCamera = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { id } = req.params;
+      const { name, ip, port, user, pass } = req.body;
+
+      if (!id) {
+        res.status(400).json({
+          success: false,
+          message: 'Validation failed. Camera ID parameter is required.'
+        });
+        return;
+      }
+
+      const updated = await this.cameraService.updateCamera(id, { name, ip, port, user, pass });
+      if (!updated) {
+        res.status(404).json({
+          success: false,
+          message: 'Camera not found.'
+        });
+        return;
+      }
+
+      res.status(200).json({
+        success: true,
+        message: 'Camera updated successfully.',
+        data: updated
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  // Trigger manual reconnection attempt for a specific camera
+  public reconnectCamera = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { id } = req.params;
+      const { name, ip, port, user, pass } = req.body;
+
+      if (!id) {
+        res.status(400).json({
+          success: false,
+          message: 'Validation failed. Camera ID parameter is required.'
+        });
+        return;
+      }
+
+      const result = await this.cameraService.reconnectCamera(id, { name, ip, port, user, pass });
+      res.status(200).json({
+        success: result.success,
+        message: result.message,
+        data: result.camera
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  // Quick test connection probe
+  public testConnection = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { ip, port, user, pass, name } = req.body;
+      if (!ip) {
+        res.status(400).json({
+          success: false,
+          message: 'Validation failed. Field "ip" is required.'
+        });
+        return;
+      }
+
+      const parsedPort = port ? parseInt(port, 10) : 80;
+      const result = await this.cameraService.testConnection({
+        ip,
+        port: parsedPort,
+        user,
+        pass,
+        name
+      });
+
+      res.status(200).json(result);
     } catch (error) {
       next(error);
     }

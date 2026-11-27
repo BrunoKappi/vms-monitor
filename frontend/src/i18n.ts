@@ -39,7 +39,8 @@ i18n
           "dashboard.modal.name": "Camera Widescreen Label",
           "dashboard.modal.cancel": "Cancel",
           "dashboard.modal.submit": "Register Feed",
-          "dashboard.modal.error": "All validation fields are mandatory."
+          "dashboard.modal.error": "Please fill in the required fields (Name and IP).",
+          "dashboard.table.doubleClickToEdit": "Double-click to edit camera details, credentials, and reconnect"
         }
       },
       pt: {
@@ -76,7 +77,8 @@ i18n
           "dashboard.modal.name": "Nome da Câmera",
           "dashboard.modal.cancel": "Cancelar",
           "dashboard.modal.submit": "Registrar Câmera",
-          "dashboard.modal.error": "Todos os campos de validação são obrigatórios."
+          "dashboard.modal.error": "Preencha os campos obrigatórios (Nome e IP).",
+          "dashboard.table.doubleClickToEdit": "Duplo clique para editar parâmetros, credenciais e reconectar"
         }
       }
     },

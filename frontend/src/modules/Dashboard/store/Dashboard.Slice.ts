@@ -31,9 +31,21 @@ const initialState: DashboardState = {
   error: null,
   activeTab: 'live',
   ecoMode: localStorage.getItem('vms_eco_mode') === 'true',
+  defaultConfig: null,
 };
 
 // Async Thunks
+export const fetchConfig = createAsyncThunk(
+  'dashboard/fetchConfig',
+  async (_, { rejectWithValue }) => {
+    try {
+      return await DashboardService.fetchConfig();
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.message || 'Failed to fetch default config.');
+    }
+  }
+);
+
 export const fetchStoredCameras = createAsyncThunk(
   'dashboard/fetchStoredCameras',
   async (_, { rejectWithValue }) => {
@@ -89,6 +101,35 @@ export const reorderCameras = createAsyncThunk(
       return await DashboardService.reorderCameras(ids);
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.message || 'Failed to save camera order.');
+    }
+  }
+);
+
+export const updateCamera = createAsyncThunk(
+  'dashboard/updateCamera',
+  async (
+    { id, payload }: { id: string; payload: { name?: string; ip?: string; port?: number; user?: string; pass?: string } },
+    { rejectWithValue }
+  ) => {
+    try {
+      return await DashboardService.updateCamera(id, payload);
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.message || 'Failed to update camera.');
+    }
+  }
+);
+
+export const reconnectCamera = createAsyncThunk(
+  'dashboard/reconnectCamera',
+  async (
+    { id, payload }: { id: string; payload?: { name?: string; ip?: string; port?: number; user?: string; pass?: string } },
+    { rejectWithValue }
+  ) => {
+    try {
+      const res = await DashboardService.reconnectCamera(id, payload);
+      return res;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.message || 'Failed to reconnect camera.');
     }
   }
 );
@@ -192,6 +233,43 @@ const dashboardSlice = createSlice({
         state.error = null;
       })
       .addCase(reorderCameras.rejected, (state, action) => {
+        state.error = action.payload as string;
+      })
+      // Fetch default config
+      .addCase(fetchConfig.fulfilled, (state, action) => {
+        state.defaultConfig = action.payload;
+      })
+      // Update camera
+      .addCase(updateCamera.fulfilled, (state, action: PayloadAction<CameraUI>) => {
+        const index = state.cameras.findIndex(c => c.id === action.payload.id || c.ip === action.payload.ip);
+        if (index >= 0) {
+          state.cameras[index] = action.payload;
+        } else {
+          state.cameras.push(action.payload);
+        }
+        state.cameras = applyLayoutOrdering(state.cameras, state.gridLayout);
+        state.error = null;
+      })
+      .addCase(updateCamera.rejected, (state, action) => {
+        state.error = action.payload as string;
+      })
+      // Reconnect camera
+      .addCase(reconnectCamera.fulfilled, (state, action: PayloadAction<{ success: boolean; message: string; data: CameraUI }>) => {
+        const camera = action.payload.data;
+        if (!camera) return;
+        const index = state.cameras.findIndex(c => c.id === camera.id || c.ip === camera.ip);
+        if (index >= 0) {
+          state.cameras[index] = camera;
+        } else {
+          state.cameras.push(camera);
+        }
+        state.cameras = applyLayoutOrdering(state.cameras, state.gridLayout);
+        if (camera.status === 'online' && !state.activeStreams.includes(camera.id)) {
+          state.activeStreams.push(camera.id);
+        }
+        state.error = null;
+      })
+      .addCase(reconnectCamera.rejected, (state, action) => {
         state.error = action.payload as string;
       });
   },

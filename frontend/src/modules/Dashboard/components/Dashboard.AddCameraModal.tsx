@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { X, Plus, AlertCircle } from 'lucide-react';
+import { X, Plus, AlertCircle, Eye, EyeOff } from 'lucide-react';
 
 interface AddCameraModalProps {
   isOpen: boolean;
   onClose: () => void;
+  defaultConfig?: { defaultUser: string; defaultPass: string } | null;
   onSubmit: (payload: {
     ip: string;
     port: number;
@@ -17,17 +18,28 @@ interface AddCameraModalProps {
 export const AddCameraModal: React.FC<AddCameraModalProps> = ({
   isOpen,
   onClose,
+  defaultConfig,
   onSubmit,
 }) => {
   const { t } = useTranslation();
   const [ip, setIp] = useState('');
   const [port, setPort] = useState(80);
-  const [user, setUser] = useState('admin');
-  const [pass, setPass] = useState('Snulp1234');
+  const [user, setUser] = useState(defaultConfig?.defaultUser || 'admin');
+  const [pass, setPass] = useState(defaultConfig?.defaultPass || '');
   const [name, setName] = useState('');
+  const [showPass, setShowPass] = useState(false);
   
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      if (defaultConfig) {
+        setUser(defaultConfig.defaultUser || 'admin');
+        setPass(defaultConfig.defaultPass || '');
+      }
+    }
+  }, [isOpen, defaultConfig]);
 
   if (!isOpen) return null;
 
@@ -35,7 +47,7 @@ export const AddCameraModal: React.FC<AddCameraModalProps> = ({
     e.preventDefault();
     setErrorMsg(null);
 
-    if (!ip.trim() || !user.trim() || !pass.trim() || !name.trim()) {
+    if (!ip.trim() || !name.trim()) {
       setErrorMsg(t('dashboard.modal.error'));
       return;
     }
@@ -45,16 +57,17 @@ export const AddCameraModal: React.FC<AddCameraModalProps> = ({
       await onSubmit({
         ip: ip.trim(),
         port: Number(port) || 80,
-        user: user.trim(),
+        user: user.trim() || 'admin',
         pass: pass.trim(),
         name: name.trim()
       });
       // Clear and close
       setIp('');
       setPort(80);
-      setUser('admin');
-      setPass('Snulp1234');
+      setUser(defaultConfig?.defaultUser || 'admin');
+      setPass(defaultConfig?.defaultPass || '');
       setName('');
+      setShowPass(false);
       onClose();
     } catch (err: any) {
       setErrorMsg(err || 'Failed to connect/probe camera. Please check details.');
@@ -142,12 +155,23 @@ export const AddCameraModal: React.FC<AddCameraModalProps> = ({
               <label className="block text-xs font-semibold text-mutedText uppercase tracking-wider mb-1.5">
                 {t('dashboard.modal.pass')}
               </label>
-              <input
-                type="password"
-                value={pass}
-                onChange={(e) => setPass(e.target.value)}
-                className="w-full bg-black/40 border border-white/10 rounded-lg px-3.5 py-2 text-white/90 text-sm focus:outline-none focus:border-accentViolet/50 transition-colors"
-              />
+              <div className="relative">
+                <input
+                  type={showPass ? 'text' : 'password'}
+                  value={pass}
+                  onChange={(e) => setPass(e.target.value)}
+                  className="w-full bg-black/40 border border-white/10 rounded-lg px-3.5 py-2 pr-9 text-white/90 text-sm focus:outline-none focus:border-accentViolet/50 transition-colors"
+                  placeholder="Configuração / Vazia"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPass(!showPass)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-mutedText hover:text-white transition-colors p-0.5"
+                  tabIndex={-1}
+                >
+                  {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
           </div>
 

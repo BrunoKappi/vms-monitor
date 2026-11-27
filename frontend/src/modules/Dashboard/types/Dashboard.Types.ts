@@ -22,4 +22,5 @@ export interface DashboardState {
   error: string | null;
   activeTab: 'live' | 'manage' | 'resources';
   ecoMode: boolean;
+  defaultConfig: { defaultUser: string; defaultPass: string } | null;
 }

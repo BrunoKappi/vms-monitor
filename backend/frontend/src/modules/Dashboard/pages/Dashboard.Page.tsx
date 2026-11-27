@@ -5,13 +5,18 @@ import { Grid } from '../components/Dashboard.Grid';
 import { Table } from '../components/Dashboard.Table';
 import { ResourcesView } from '../components/Dashboard.Resources';
 import { ZoomModal } from '../components/Dashboard.ZoomModal';
+import { AddCameraModal } from '../components/Dashboard.AddCameraModal';
+import { EditCameraModal } from '../components/Dashboard.EditCameraModal';
 import { Eye, ShieldAlert, ChevronUp, ChevronDown } from 'lucide-react';
 import { DashboardService } from '../services/Dashboard.Service';
+import type { CameraUI } from '../types/Dashboard.Types';
 
 export const DashboardPage: React.FC = () => {
   const [zoomedCameraId, setZoomedCameraId] = useState<string | null>(null);
   const [isFooterExpanded, setIsFooterExpanded] = useState(false);
   const [isShuttingDown, setIsShuttingDown] = useState(false);
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [editingCamera, setEditingCamera] = useState<CameraUI | null>(null);
 
   const {
     cameras,
@@ -22,7 +27,11 @@ export const DashboardPage: React.FC = () => {
     error,
     activeTab,
     ecoMode,
+    defaultConfig,
     handleDiscover,
+    handleAddCamera,
+    handleUpdateCamera,
+    handleReconnectCamera,
     handleDeleteCamera,
     handleSetGridLayout,
     handleStartStream,
@@ -112,27 +121,29 @@ export const DashboardPage: React.FC = () => {
         {/* Dynamic Tab Render Area */}
         {activeTab === 'resources' ? (
           <ResourcesView />
+        ) : activeTab === 'manage' ? (
+          <Table
+            cameras={filteredCameras}
+            activeStreams={activeStreams}
+            onStartStream={handleStartStream}
+            onStopStream={handleStopStream}
+            onDeleteCamera={handleDeleteCamera}
+            onEditCamera={(cam) => setEditingCamera(cam)}
+            onOpenAddModal={() => setIsAddModalOpen(true)}
+            onDiscover={handleDiscover}
+            isDiscovering={isDiscovering}
+          />
         ) : filteredCameras.length > 0 ? (
-          activeTab === 'live' ? (
-            <Grid
-              cameras={filteredCameras}
-              activeStreams={activeStreams}
-              gridLayout={gridLayout}
-              onStartStream={handleStartStream}
-              onStopStream={handleStopStream}
-              onDeleteCamera={handleDeleteCamera}
-              onReorderCameras={handleReorderCameras}
-              onZoomCamera={setZoomedCameraId}
-            />
-          ) : (
-            <Table
-              cameras={filteredCameras}
-              activeStreams={activeStreams}
-              onStartStream={handleStartStream}
-              onStopStream={handleStopStream}
-              onDeleteCamera={handleDeleteCamera}
-            />
-          )
+          <Grid
+            cameras={filteredCameras}
+            activeStreams={activeStreams}
+            gridLayout={gridLayout}
+            onStartStream={handleStartStream}
+            onStopStream={handleStopStream}
+            onDeleteCamera={handleDeleteCamera}
+            onReorderCameras={handleReorderCameras}
+            onZoomCamera={setZoomedCameraId}
+          />
         ) : (
           <div className="glass rounded-2xl p-16 flex flex-col items-center justify-center text-center mt-6">
             <div className="p-4 bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 rounded-full mb-4">
@@ -236,6 +247,23 @@ export const DashboardPage: React.FC = () => {
           onClose={() => setZoomedCameraId(null)}
         />
       )}
+
+      {/* Manual Add Camera Modal */}
+      <AddCameraModal
+        isOpen={isAddModalOpen}
+        onClose={() => setIsAddModalOpen(false)}
+        defaultConfig={defaultConfig}
+        onSubmit={handleAddCamera}
+      />
+
+      {/* Edit Camera Modal */}
+      <EditCameraModal
+        isOpen={!!editingCamera}
+        camera={editingCamera}
+        onClose={() => setEditingCamera(null)}
+        onUpdate={handleUpdateCamera}
+        onReconnect={handleReconnectCamera}
+      />
     </div>
   );
 };

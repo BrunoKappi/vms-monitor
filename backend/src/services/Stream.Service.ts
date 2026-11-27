@@ -183,6 +183,19 @@ export class StreamService {
     }
   }
 
+  // Gracefully closes a specific stream session (e.g. when camera credentials or IP are updated)
+  public closeSession(cameraId: string): void {
+    const session = this.sessions.get(cameraId);
+    if (session) {
+      if (session.ffmpegProcess) {
+        session.ffmpegProcess.kill('SIGKILL');
+        session.ffmpegProcess = null;
+      }
+      session.clients.forEach((ws) => ws.close(1000, 'Camera stream configuration updated.'));
+      this.sessions.delete(cameraId);
+    }
+  }
+
   // Gracefully shuts down all active streams (useful on server shutdown)
   public shutdown(): void {
     console.log('Shutting down all streaming sessions...');

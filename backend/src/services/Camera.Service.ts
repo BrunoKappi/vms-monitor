@@ -3,6 +3,7 @@ import net from 'net';
 import { Camera } from '../types/Camera.Types';
 import { CameraRepository } from '../repositories/Camera.Repository';
 import { CONFIG } from '../config/App.Config';
+import { StreamService } from './Stream.Service';
 
 let Onvif: any = null;
 let Discovery: any = null;
@@ -336,6 +337,14 @@ export class CameraService {
     return this.repository.getAll();
   }
 
+  // Get default configuration credentials from environment/config
+  public getConfig(): { defaultUser: string; defaultPass: string } {
+    return {
+      defaultUser: CONFIG.cameraDefaultUser,
+      defaultPass: CONFIG.cameraDefaultPass
+    };
+  }
+
   // Add camera manually
   public async addCamera(
     ip: string,
@@ -344,8 +353,11 @@ export class CameraService {
     pass: string,
     name: string
   ): Promise<Camera> {
+    const finalPass = pass !== undefined && pass !== null && pass !== '' ? pass : CONFIG.cameraDefaultPass;
+    const finalUser = user && user.trim() !== '' ? user : CONFIG.cameraDefaultUser;
+
     // Attempt to probe it first to check ONVIF credentials & status
-    const probed = await this.probeSingleCamera(ip, port, user, pass, name);
+    const probed = await this.probeSingleCamera(ip, port, finalUser, finalPass, name);
     
     const id = ip.replace(/\./g, '_');
     const camera: Camera = probed || {
@@ -353,10 +365,10 @@ export class CameraService {
       ip,
       port,
       name,
-      user,
-      pass,
+      user: finalUser,
+      pass: finalPass,
       status: 'offline', // Mark offline if probing failed, but still save it!
-      rtspUrl: `rtsp://${user}:${pass}@${ip}:554/stream1`, // Standard RTSP fallback
+      rtspUrl: `rtsp://${finalUser}:${finalPass}@${ip}:554/stream1`, // Standard RTSP fallback
       manufacturer: 'Manual',
       model: 'Custom IP Camera',
       isCustom: true
@@ -364,6 +376,158 @@ export class CameraService {
 
     await this.repository.save(camera);
     return camera;
+  }
+
+  // Update existing camera details (name, ip, port, user, pass)
+  public async updateCamera(
+    id: string,
+    payload: {
+      name?: string;
+      ip?: string;
+      port?: number;
+      user?: string;
+      pass?: string;
+    }
+  ): Promise<Camera | null> {
+    const existing = await this.repository.findById(id);
+    if (!existing) {
+      return null;
+    }
+
+    const newIp = payload.ip ? payload.ip.trim() : existing.ip;
+    const newPort = payload.port !== undefined && !isNaN(Number(payload.port)) ? Number(payload.port) : existing.port;
+    const newName = payload.name !== undefined && payload.name.trim() !== '' ? payload.name.trim() : existing.name;
+    const newUser = payload.user !== undefined && payload.user.trim() !== '' ? payload.user.trim() : existing.user;
+    const newPass = payload.pass !== undefined ? payload.pass : existing.pass;
+
+    const newId = newIp.replace(/\./g, '_');
+
+    // Tear down any active stream session so it refreshes with new settings
+    StreamService.instance?.closeSession(id);
+    if (newId !== id) {
+      StreamService.instance?.closeSession(newId);
+      await this.repository.delete(id);
+    }
+
+    // Reconstruct standard RTSP URL with updated credentials/IP
+    let newRtspUrl = existing.rtspUrl;
+    if (!newRtspUrl || newIp !== existing.ip || newUser !== existing.user || newPass !== existing.pass) {
+      newRtspUrl = `rtsp://${newUser}:${newPass}@${newIp}:554/onvif1`;
+    }
+
+    const updatedCamera: Camera = {
+      ...existing,
+      id: newId,
+      ip: newIp,
+      port: newPort,
+      name: newName,
+      user: newUser,
+      pass: newPass,
+      rtspUrl: newRtspUrl,
+      isCustom: true
+    };
+
+    await this.repository.save(updatedCamera);
+    return updatedCamera;
+  }
+
+  // Attempt manual reconnection for a camera, probing ONVIF and updating status
+  public async reconnectCamera(
+    id: string,
+    payload?: {
+      name?: string;
+      ip?: string;
+      port?: number;
+      user?: string;
+      pass?: string;
+    }
+  ): Promise<{ success: boolean; camera: Camera; message: string }> {
+    const existing = await this.repository.findById(id);
+    if (!existing) {
+      throw new Error(`Camera with ID ${id} not found.`);
+    }
+
+    const targetIp = payload?.ip ? payload.ip.trim() : existing.ip;
+    const targetPort = payload?.port !== undefined && !isNaN(Number(payload.port)) ? Number(payload.port) : existing.port;
+    const targetName = payload?.name !== undefined && payload.name.trim() !== '' ? payload.name.trim() : existing.name;
+    const targetUser = payload?.user !== undefined && payload.user.trim() !== '' ? payload.user.trim() : existing.user;
+    const targetPass = payload?.pass !== undefined ? payload.pass : existing.pass;
+
+    // Reset any active stream session
+    StreamService.instance?.closeSession(id);
+    const newId = targetIp.replace(/\./g, '_');
+    if (newId !== id) {
+      StreamService.instance?.closeSession(newId);
+      await this.repository.delete(id);
+    }
+
+    try {
+      const probed = await this.probeSingleCamera(targetIp, targetPort, targetUser, targetPass, targetName);
+      if (probed && probed.status === 'online') {
+        probed.id = newId;
+        probed.isCustom = true;
+        await this.repository.save(probed);
+        return {
+          success: true,
+          camera: probed,
+          message: 'Câmera reconectada com sucesso! Dispositivo online.'
+        };
+      }
+    } catch (err: any) {
+      console.warn(`Manual reconnection probe failed for camera ${id}:`, err?.message || err);
+    }
+
+    // If probing could not reach ONVIF or RTSP
+    const fallbackCamera: Camera = {
+      ...existing,
+      id: newId,
+      ip: targetIp,
+      port: targetPort,
+      name: targetName,
+      user: targetUser,
+      pass: targetPass,
+      status: 'offline',
+      rtspUrl: `rtsp://${targetUser}:${targetPass}@${targetIp}:554/onvif1`,
+      isCustom: true
+    };
+
+    await this.repository.save(fallbackCamera);
+    return {
+      success: false,
+      camera: fallbackCamera,
+      message: 'Não foi possível estabelecer conexão com a câmera. Verifique IP, porta e senha.'
+    };
+  }
+
+  // Quick connection probe without modifying camera state
+  public async testConnection(payload: {
+    ip: string;
+    port?: number;
+    user?: string;
+    pass?: string;
+    name?: string;
+  }): Promise<{ success: boolean; data?: Camera | null; message: string }> {
+    const { ip, port = 80, user = CONFIG.cameraDefaultUser, pass = CONFIG.cameraDefaultPass, name } = payload;
+    try {
+      const probed = await this.probeSingleCamera(ip, port, user, pass, name);
+      if (probed && probed.status === 'online') {
+        return {
+          success: true,
+          data: probed,
+          message: 'Conexão estabelecida com sucesso!'
+        };
+      }
+      return {
+        success: false,
+        data: probed,
+        message: 'Dispositivo respondeu mas está offline ou inacessível.'
+      };
+    } catch (err: any) {
+      return {
+        success: false,
+        message: err?.message || 'Falha ao conectar à câmera.'
+      };
+    }
   }
 
   // Delete camera manually

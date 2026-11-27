@@ -3,9 +3,12 @@ import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch, RootState } from '../../../store';
 import type { CameraUI } from '../types/Dashboard.Types';
 import {
+  fetchConfig,
   fetchStoredCameras,
   discoverCameras,
   addCamera,
+  updateCamera,
+  reconnectCamera,
   deleteCamera,
   reorderCameras,
   setSearchQuery,
@@ -21,15 +24,16 @@ import {
 export const useDashboard = () => {
   const dispatch = useDispatch<AppDispatch>();
   
-  const { cameras, activeStreams, isDiscovering, searchQuery, gridLayout, error, activeTab, ecoMode } = useSelector(
+  const { cameras, activeStreams, isDiscovering, searchQuery, gridLayout, error, activeTab, ecoMode, defaultConfig } = useSelector(
     (state: RootState) => state.dashboard
   );
 
   const filteredCameras = useSelector((state: RootState) => selectFilteredCameras(state));
 
-  // Automatically load saved cameras on startup
+  // Automatically load saved cameras and default config on startup
   useEffect(() => {
     dispatch(fetchStoredCameras());
+    dispatch(fetchConfig());
   }, [dispatch]);
 
   const handleDiscover = () => {
@@ -44,6 +48,26 @@ export const useDashboard = () => {
     name: string;
   }) => {
     return dispatch(addCamera(payload)).unwrap();
+  };
+
+  const handleUpdateCamera = (id: string, payload: {
+    name?: string;
+    ip?: string;
+    port?: number;
+    user?: string;
+    pass?: string;
+  }) => {
+    return dispatch(updateCamera({ id, payload })).unwrap();
+  };
+
+  const handleReconnectCamera = (id: string, payload?: {
+    name?: string;
+    ip?: string;
+    port?: number;
+    user?: string;
+    pass?: string;
+  }) => {
+    return dispatch(reconnectCamera({ id, payload })).unwrap();
   };
 
   const handleDeleteCamera = (id: string) => {
@@ -96,8 +120,11 @@ export const useDashboard = () => {
     error,
     activeTab,
     ecoMode,
+    defaultConfig,
     handleDiscover,
     handleAddCamera,
+    handleUpdateCamera,
+    handleReconnectCamera,
     handleDeleteCamera,
     handleSearch,
     handleSetGridLayout,
