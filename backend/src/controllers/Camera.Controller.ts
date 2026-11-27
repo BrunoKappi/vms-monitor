@@ -167,6 +167,30 @@ export class CameraController {
     }
   };
 
+  // Connect and enable camera stream
+  public connectCamera = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { id } = req.params;
+
+      if (!id) {
+        res.status(400).json({
+          success: false,
+          message: 'Validation failed. Camera ID parameter is required.'
+        });
+        return;
+      }
+
+      const camera = await this.cameraService.connectCamera(id);
+      res.status(200).json({
+        success: true,
+        message: 'Camera stream enabled.',
+        data: camera
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
   // Disconnect stream and stop active FFmpeg transcoding process for a camera
   public disconnectCamera = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {

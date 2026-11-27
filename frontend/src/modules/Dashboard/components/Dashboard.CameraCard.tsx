@@ -118,7 +118,7 @@ export const CameraCard: React.FC<CameraCardProps> = ({
       {isActive ? (
         <canvas
           ref={canvasRef}
-          className="w-full h-full object-contain block"
+          className="w-full h-full object-contain block bg-black"
           id={`canvas-${camera.id}`}
         />
       ) : (

@@ -115,25 +115,17 @@ export class StreamService {
     const fps = isEco ? '15' : CONFIG.streamFps;
     const resolution = isEco ? CONFIG.ecoResolution : CONFIG.streamResolution;
     const bitrate = isEco ? CONFIG.ecoBitrate : CONFIG.streamBitrate;
-    const quality = isEco ? '4' : CONFIG.streamQuality;
 
     // Transcode RTSP into MPEG-1 Video inside an MPEG-TS container, piped to stdout in HD quality
     const ffmpegArgs = [
-      '-loglevel', 'quiet',               // Suppress logging to keep stdin/stdout clean
-      '-rtsp_transport', 'tcp',           // Force TCP transport to eliminate packet drop and blur
-      '-fflags', 'nobuffer',              // Minimize buffering latency
-      '-flags', 'low_delay',              // Low latency mode
-      '-strict', 'experimental',
-      '-i', session.rtspUrl,              // Input RTSP URL
+      '-loglevel', 'error',               // Keep stdout completely clean for binary video stream
+      '-i', session.rtspUrl,              // Input RTSP URL (auto-negotiates UDP/TCP transport cleanly)
       '-f', 'mpegts',                     // Output container format
       '-codec:v', 'mpeg1video',           // Encode to MPEG-1 (highly supported by JSMpeg client)
       '-bf', '0',                         // Disable B-frames for real-time low latency
-      '-r', fps,                          // Frame rate
+      '-r', fps,                          // Frame rate (25 fps default)
       '-s', resolution,                   // Crisp HD resolution (1280x720 default)
       '-b:v', bitrate,                    // High bitrate (3000k default) to eliminate compression blur
-      '-maxrate', isEco ? '1200k' : '4000k',
-      '-bufsize', isEco ? '600k' : '2000k',
-      '-q:v', quality,                    // High-quality quantization scale
       '-an', '-'                          // Disable audio channel and pipe to stdout
     ];
 
@@ -148,6 +140,14 @@ export class StreamService {
             client.send(chunk, { binary: true });
           }
         });
+      });
+
+      // Capture and log any encoder errors
+      process.stderr.on('data', (errChunk: Buffer) => {
+        const msg = errChunk.toString().trim();
+        if (msg) {
+          console.warn(`[FFmpeg ${session.cameraId}] ${msg}`);
+        }
       });
 
       // Handle FFmpeg process termination

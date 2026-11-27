@@ -6,6 +6,7 @@ export interface Camera {
   user: string;
   pass: string;
   status: 'online' | 'offline';
+  enabled?: boolean;
   rtspUrl?: string;
   manufacturer?: string;
   model?: string;

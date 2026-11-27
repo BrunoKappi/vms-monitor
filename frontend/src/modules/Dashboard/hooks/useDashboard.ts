@@ -9,6 +9,7 @@ import {
   addCamera,
   updateCamera,
   reconnectCamera,
+  connectCamera,
   disconnectCamera,
   deleteCamera,
   reorderCameras,
@@ -85,6 +86,7 @@ export const useDashboard = () => {
 
   const handleStartStream = (cameraId: string) => {
     dispatch(startStream(cameraId));
+    dispatch(connectCamera(cameraId));
   };
 
   const handleStopStream = (cameraId: string) => {

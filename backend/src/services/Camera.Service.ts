@@ -173,36 +173,51 @@ export class CameraService {
       }
     }
 
-    // 4. Save and clean up stale dynamic IP camera cards
+    // 4. Update status of saved cameras while fully preserving order, names, passwords, and custom settings
     const savedCameras = await this.repository.getAll();
     const updatedCameras: Camera[] = [];
 
-    // Keep all manually customized cameras (isCustom: true)
-    const customCameras = savedCameras.filter(c => c.isCustom);
-    updatedCameras.push(...customCameras);
+    // Retain ALL existing cameras in their exact saved order
+    for (const saved of savedCameras) {
+      const match = discoveredList.find(d => d.ip === saved.ip);
+      if (match) {
+        // Keep existing name, user, pass, enabled, isCustom, but refresh status and rtspUrl
+        const user = saved.user || match.user || CONFIG.cameraDefaultUser;
+        const pass = saved.pass !== undefined ? saved.pass : (match.pass || CONFIG.cameraDefaultPass);
+        let rtspUrl = match.rtspUrl || saved.rtspUrl;
+        if (rtspUrl && user && pass && !rtspUrl.includes('@')) {
+          rtspUrl = rtspUrl.replace('rtsp://', `rtsp://${encodeURIComponent(user)}:${encodeURIComponent(pass)}@`);
+        }
 
-    // Merge in newly discovered active cameras
-    for (const discovered of discoveredList) {
-      const customIndex = updatedCameras.findIndex(c => c.ip === discovered.ip);
-      if (customIndex >= 0) {
-        // Keep customized name but refresh status and URL
-        updatedCameras[customIndex] = {
-          ...updatedCameras[customIndex],
+        updatedCameras.push({
+          ...match,
+          ...saved,
           status: 'online',
-          rtspUrl: discovered.rtspUrl,
-          manufacturer: discovered.manufacturer,
-          model: discovered.model
-        };
+          rtspUrl: rtspUrl,
+          user,
+          pass,
+          enabled: saved.enabled !== false,
+          isCustom: saved.isCustom ?? true
+        });
       } else {
-        // Add dynamic camera
-        updatedCameras.push(discovered);
+        // Camera not detected in current sweep: keep it in database, mark offline
+        updatedCameras.push({
+          ...saved,
+          status: 'offline',
+          enabled: saved.enabled !== false,
+          isCustom: saved.isCustom ?? true
+        });
       }
     }
 
-    // Mark any custom cameras that are currently unreachable as offline
-    for (const cam of updatedCameras) {
-      if (cam.isCustom && !discoveredList.some(c => c.ip === cam.ip)) {
-        cam.status = 'offline';
+    // Add any newly discovered devices that weren't in saved database yet
+    for (const discovered of discoveredList) {
+      if (!updatedCameras.some(c => c.ip === discovered.ip)) {
+        updatedCameras.push({
+          ...discovered,
+          enabled: true,
+          isCustom: true
+        });
       }
     }
 
@@ -403,7 +418,7 @@ export class CameraService {
     return camera;
   }
 
-  // Update existing camera details (name, ip, port, user, pass)
+  // Update existing camera details (name, ip, port, user, pass, enabled)
   public async updateCamera(
     id: string,
     payload: {
@@ -412,6 +427,7 @@ export class CameraService {
       port?: number;
       user?: string;
       pass?: string;
+      enabled?: boolean;
     }
   ): Promise<Camera | null> {
     const existing = await this.repository.findById(id);
@@ -424,6 +440,7 @@ export class CameraService {
     const newName = payload.name !== undefined && payload.name.trim() !== '' ? payload.name.trim() : existing.name;
     const newUser = payload.user !== undefined && payload.user.trim() !== '' ? payload.user.trim() : existing.user;
     const newPass = payload.pass !== undefined ? payload.pass : existing.pass;
+    const newEnabled = payload.enabled !== undefined ? payload.enabled : existing.enabled;
 
     const newId = newIp.replace(/\./g, '_');
 
@@ -448,6 +465,7 @@ export class CameraService {
       name: newName,
       user: newUser,
       pass: newPass,
+      enabled: newEnabled,
       rtspUrl: newRtspUrl,
       isCustom: true
     };
@@ -555,10 +573,26 @@ export class CameraService {
     }
   }
 
-  // Explicitly disconnects and terminates active streaming process for a camera
+  // Explicitly disconnects and terminates active streaming process for a camera, persisting enabled: false
   public async disconnectCamera(id: string): Promise<boolean> {
     const stopped = StreamService.instance?.closeSession(id, 'User manually disconnected stream.');
+    const camera = await this.repository.findById(id);
+    if (camera) {
+      camera.enabled = false;
+      await this.repository.save(camera);
+    }
     return !!stopped;
+  }
+
+  // Explicitly enables a camera for streaming, persisting enabled: true
+  public async connectCamera(id: string): Promise<Camera | null> {
+    const camera = await this.repository.findById(id);
+    if (camera) {
+      camera.enabled = true;
+      await this.repository.save(camera);
+      return camera;
+    }
+    return null;
   }
 
   // Delete camera manually and terminate any running stream process

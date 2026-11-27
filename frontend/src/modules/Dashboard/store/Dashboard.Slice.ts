@@ -82,6 +82,18 @@ export const addCamera = createAsyncThunk(
   }
 );
 
+export const connectCamera = createAsyncThunk(
+  'dashboard/connectCamera',
+  async (id: string, { rejectWithValue }) => {
+    try {
+      await DashboardService.connectCamera(id);
+      return id;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.message || 'Failed to connect camera.');
+    }
+  }
+);
+
 export const disconnectCamera = createAsyncThunk(
   'dashboard/disconnectCamera',
   async (id: string, { rejectWithValue }) => {
@@ -162,9 +174,15 @@ const dashboardSlice = createSlice({
       if (!state.activeStreams.includes(action.payload)) {
         state.activeStreams.push(action.payload);
       }
+      const cam = state.cameras.find(c => c.id === action.payload);
+      if (cam) cam.enabled = true;
+      localStorage.setItem('vms_active_streams', JSON.stringify(state.activeStreams));
     },
     stopStream: (state, action: PayloadAction<string>) => {
       state.activeStreams = state.activeStreams.filter(id => id !== action.payload);
+      const cam = state.cameras.find(c => c.id === action.payload);
+      if (cam) cam.enabled = false;
+      localStorage.setItem('vms_active_streams', JSON.stringify(state.activeStreams));
     },
     setTab: (state, action: PayloadAction<'live' | 'manage' | 'resources'>) => {
       state.activeTab = action.payload;
@@ -184,10 +202,27 @@ const dashboardSlice = createSlice({
       .addCase(fetchStoredCameras.fulfilled, (state, action: PayloadAction<CameraUI[]>) => {
         const ordered = applyLayoutOrdering(action.payload, state.gridLayout);
         state.cameras = ordered;
-        // Automatically start streams for all online cameras on load!
-        state.activeStreams = ordered
-          .filter(c => c.status === 'online')
-          .map(c => c.id);
+        // Restore active streams: only start online cameras that were NOT explicitly disconnected (enabled !== false)
+        const savedActiveJson = localStorage.getItem('vms_active_streams');
+        let activeList: string[] = [];
+        if (savedActiveJson) {
+          try {
+            const parsed: string[] = JSON.parse(savedActiveJson);
+            activeList = ordered
+              .filter(c => c.status === 'online' && c.enabled !== false && parsed.includes(c.id))
+              .map(c => c.id);
+          } catch (e) {
+            activeList = ordered
+              .filter(c => c.status === 'online' && c.enabled !== false)
+              .map(c => c.id);
+          }
+        } else {
+          activeList = ordered
+            .filter(c => c.status === 'online' && c.enabled !== false)
+            .map(c => c.id);
+        }
+        state.activeStreams = activeList;
+        localStorage.setItem('vms_active_streams', JSON.stringify(activeList));
         state.error = null;
       })
       .addCase(fetchStoredCameras.rejected, (state, action) => {
@@ -202,10 +237,27 @@ const dashboardSlice = createSlice({
         state.isDiscovering = false;
         const ordered = applyLayoutOrdering(action.payload, state.gridLayout);
         state.cameras = ordered;
-        // Automatically start streams for all online discovered cameras!
-        state.activeStreams = ordered
-          .filter(c => c.status === 'online')
-          .map(c => c.id);
+        // Keep active streams consistent with enabled states
+        const savedActiveJson = localStorage.getItem('vms_active_streams');
+        let activeList: string[] = [];
+        if (savedActiveJson) {
+          try {
+            const parsed: string[] = JSON.parse(savedActiveJson);
+            activeList = ordered
+              .filter(c => c.status === 'online' && c.enabled !== false && parsed.includes(c.id))
+              .map(c => c.id);
+          } catch (e) {
+            activeList = ordered
+              .filter(c => c.status === 'online' && c.enabled !== false)
+              .map(c => c.id);
+          }
+        } else {
+          activeList = ordered
+            .filter(c => c.status === 'online' && c.enabled !== false)
+            .map(c => c.id);
+        }
+        state.activeStreams = activeList;
+        localStorage.setItem('vms_active_streams', JSON.stringify(activeList));
       })
       .addCase(discoverCameras.rejected, (state, action) => {
         state.isDiscovering = false;
@@ -222,8 +274,9 @@ const dashboardSlice = createSlice({
         // Preserve VMS camera ordering after adding a new camera
         state.cameras = applyLayoutOrdering(state.cameras, state.gridLayout);
         // Auto start stream for newly added online camera!
-        if (action.payload.status === 'online' && !state.activeStreams.includes(action.payload.id)) {
+        if (action.payload.status === 'online' && action.payload.enabled !== false && !state.activeStreams.includes(action.payload.id)) {
           state.activeStreams.push(action.payload.id);
+          localStorage.setItem('vms_active_streams', JSON.stringify(state.activeStreams));
         }
         state.error = null;
       })
@@ -234,14 +287,27 @@ const dashboardSlice = createSlice({
       .addCase(deleteCamera.fulfilled, (state, action: PayloadAction<string>) => {
         state.cameras = state.cameras.filter(c => c.id !== action.payload);
         state.activeStreams = state.activeStreams.filter(id => id !== action.payload);
+        localStorage.setItem('vms_active_streams', JSON.stringify(state.activeStreams));
         state.error = null;
       })
       .addCase(deleteCamera.rejected, (state, action) => {
         state.error = action.payload as string;
       })
+      // Connect camera
+      .addCase(connectCamera.fulfilled, (state, action: PayloadAction<string>) => {
+        if (!state.activeStreams.includes(action.payload)) {
+          state.activeStreams.push(action.payload);
+        }
+        const cam = state.cameras.find(c => c.id === action.payload);
+        if (cam) cam.enabled = true;
+        localStorage.setItem('vms_active_streams', JSON.stringify(state.activeStreams));
+      })
       // Disconnect camera
       .addCase(disconnectCamera.fulfilled, (state, action: PayloadAction<string>) => {
         state.activeStreams = state.activeStreams.filter(id => id !== action.payload);
+        const cam = state.cameras.find(c => c.id === action.payload);
+        if (cam) cam.enabled = false;
+        localStorage.setItem('vms_active_streams', JSON.stringify(state.activeStreams));
       })
       // Reorder cameras
       .addCase(reorderCameras.fulfilled, (state, action: PayloadAction<CameraUI[]>) => {
